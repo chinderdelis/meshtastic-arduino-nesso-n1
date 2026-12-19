@@ -205,53 +205,10 @@ before rebuilding the IDF libraries.
 
 ## Technical notes
 
-### Bluetooth (BLE)
-
-- On ESP32-C6, `NimbleBluetooth::onConnect()` requests 2M PHY
-  (`ble_gap_set_prefered_le_phy`) and DLE 251 bytes
-  (`ble_gap_set_data_len`). Both calls are logged at info/warn level.
-- `NimbleBluetooth::prepareForReboot()` (called from `Power::reboot()` through
-  `prepareBleForReboot()`) marks the stack as de-initialising, releases any
-  pending BLE read wait, disconnects the current connection and waits 250 ms
-  before the reset.
-- The controller is built with `CONFIG_BT_NIMBLE_LL_CFG_FEAT_LE_2M_PHY=y` via
-  the variant's `custom_sdkconfig`.
-
-### Display
-
-The board uses an ST7789 panel driven through LovyanGFX in landscape
-orientation (`TFT_HEIGHT 240`, `TFT_WIDTH 135`, offsets `X -52`, `Y 40`,
-`TFT_OFFSET_ROTATION 2`).
-
-### I2C addresses
-
-- The touchscreen (FocalTech FT5x06) uses `0x38`, the default AHT10 address too.
-  Since 2.8.3 the generic upstream check separates the two by register reads
-  (`0xA8`/`0xA3`); the board-specific AHT10 guard of 2.8.1 is gone.
-- The onboard PI4IO expanders use `0x43` and `0x44`.
-- CardKB through the Grove/I2C port uses the existing Meshtastic I2C keyboard
-  path and needs no board-specific driver.
-- **M5Stack Unit ENV III is not compatible** over the Qwiic/Grove port: the
-  onboard expander already uses `0x44`, which is also the SHT30 address used by
-  ENV III, so the two cannot share the bus. QMP6988 pressure readings are
-  supported independently. (Carried over from the 2.8.1 port, not re-tested
-  on 2.8.3.)
-
-### LoRa
-
-The board has been validated with the LoRa frequency slot set explicitly in the
-app. A mismatch between the configured slot and the other mesh nodes can look
-like successful local TX with no network join.
-
-## Repository layout
-
-```text
-patches/
-  meshtastic-2.8.3-arduino-nesso-n1.patch  Current: port + BLE 0.2, against v2.8.3.65961e2
-  meshtastic-2.8.1-arduino-nesso-n1.patch  Combined port + BLE 0.2 (all changed files)
-  meshtastic-2.8.1-ble0.2.patch            BLE 0.2 delta, for the alpha port patch
-variants/                                  Board variant sources (pins, display, touch, GPIO expander, README)
-```
+- **Display:** ST7789 via LovyanGFX, landscape (`TFT_HEIGHT 240`, `TFT_WIDTH 135`, offsets X -52 / Y 40).
+- **I2C map:** touch `0x38`, PI4IO expanders `0x43`/`0x44`, BQ27220 `0x55`. CardKB on the Grove port uses the stock Meshtastic keyboard path. M5Stack ENV III shares `0x44` with the onboard expander (SHT30), so it cannot share the bus (from the 2.8.1 port, not re-tested).
+- **LoRa:** set the frequency slot explicitly; a slot mismatch looks like a working TX with no mesh join.
+- **Layout:** `patches/` holds the 2.8.3 patch (current) and the 2.8.1 patches; `variants/` is a reference copy of the board variant sources.
 
 ## Credits
 
