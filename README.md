@@ -83,16 +83,10 @@ reliable re-pairing after a reboot, on Android and iOS.
 
 ## Known issues
 
-- **Bluetooth / BLE is still beta**: it is now stable in testing, but unusual
-  phone/OS combinations may still expose edge cases. Please report them.
-- The ~7 second countdown before a reboot is upstream Meshtastic behaviour
-  (`DEFAULT_REBOOT_SECONDS`), not a bug of this port.
-- The node reports `hwModel: PRIVATE_HW`: there is no Nesso N1 entry in the upstream protobufs, so apps show it as private hardware.
-- Battery behaviour without USB (discharge, charge detection) is not verified.
-- The `QMP6988` telemetry type id (60) is not assigned upstream (see the changes table).
-- Some peripheral connections and functions are still unverified or missing.
-- Environmental sensor support is limited by I2C address conflicts (see below).
-- Beta quality: expect rough edges and breaking changes between builds.
+- BLE is stable in testing, but unusual phone/OS combinations may still fail; please report them.
+- The node reports `hwModel: PRIVATE_HW` (no Nesso N1 entry upstream), and the `QMP6988` type id 60 is local.
+- Battery discharge and charge detection without USB are unverified.
+- The ~7 s reboot countdown is upstream behaviour (`DEFAULT_REBOOT_SECONDS`).
 
 ## Quick start (prebuilt image)
 
