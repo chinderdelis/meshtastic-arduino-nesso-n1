@@ -24,42 +24,46 @@ Arduino Nesso N1, on top of the upstream firmware:
 The changes are provided as a patch against upstream (`patches/`), plus a copy
 of the board variant sources (`variants/`) for reference.
 
-## What's new in 2.8.3-nesso.1
+## Changes from 2.8.1-beta to 2.8.3-nesso.1
 
-- **Rebased on the official Meshtastic 2.8.3 release.** The patch is
-  `patches/meshtastic-2.8.3-arduino-nesso-n1.patch` (it already contains the
-  BLE changes below).
-- **Battery level, voltage and USB state are now reported** from the BQ27220
-  fuel gauge. Earlier builds had no battery reader and the firmware reported
-  "battery absent" even with a battery connected.
-- The touch controller at `0x38` is recognised by the generic FocalTech check
-  that upstream now has, so the board-specific AHT10 workaround is gone.
-- Board metadata (`board_level`, `custom_meshtastic_*`) and library versions
-  follow the upstream variant conventions, in preparation for an upstream
-  proposal.
+The base moved from `v2.8.1.8e6a88d` to `v2.8.3.65961e2`. The 2.8.1 patch was
+re-applied with `git apply --3way`, conflicts were resolved by hand, and the BLE
+0.2 delta is now part of the single patch
+(`patches/meshtastic-2.8.3-arduino-nesso-n1.patch`, 24 files instead of 27).
+Unchanged from 2.8.1: the polled FT5x06 touch driver (`TFTDisplay.cpp`), the
+PI4IO button path (`i2cButton.*`, `InputBroker.cpp`), the ESP32-C6 `Serial1`
+fallback (`SerialModule.cpp`) and the BLE 2M PHY/DLE code.
 
-Tested on hardware: display, touch, buttons, LoRa send and receive, BLE,
-battery level and voltage. Not tested: battery discharge without USB, the
-QMP6988 sensor (external M5Stack ENV III unit, none attached to the test unit).
+| Area | Change | Effect |
+| --- | --- | --- |
+| Battery (`Power.cpp`) | New `NessoBatteryLevel : HasBatteryLevel` reads the BQ27220: state of charge, voltage, battery present (`BATTPRES`), USB present (`!DSG`), charging (VBUS in and current > 0). | 2.8.1 defined `HAS_BQ27220` but nothing consumed it, so the node reported "battery absent". Upstream's `LipoCharger` path needs `HAS_PPM` (BQ25896), which this board does not have. Level, voltage and USB state now reach the UI and telemetry. |
+| Gauge init | Probe at `BQ27220_I2C_ADDRESS`, set `BQ27220_DESIGN_CAPACITY` (250 mAh), 3 attempts, then retry every 60 s (`Throttle`). | The first boot after flashing logs one `BQ27220 init failed (2 retries left)` while the gauge is reprogrammed; later boots are clean. |
+| Touch at `0x38` (`ScanI2CTwoWire.cpp`) | The Nesso guard that skipped AHT10 on `0x38` is removed; 2.8.3 tells FocalTech from AHT10 by reading registers `0xA8`/`0xA3`. | One board check less in shared code. Touch confirmed working. |
+| Menu colour picker (`MenuHandler.*`, 139 lines) | Dropped. | It no longer compiled against 2.8.3's `TFTColorRegions` theme code. Screen colours now follow upstream; the port no longer patches the menu. |
+| `QMP6988` sensor type id (`telemetry.pb.h`) | 58 → 60. | Upstream assigned 58 (INA228) and 59 (MAX31865) in between. The header is generated and was edited by hand; 60 is a local value, not assigned upstream, so other nodes see this type as unknown. Regenerate from the `.proto` if upstream allocates the id. |
+| `variant.h`, `pins_arduino.h` | Added `<stdint.h>`/`<stdbool.h>`; removed `MOSI`/`MISO`/`SCK` (defined by `pins_arduino.h`); deleted the empty `GpioExtLogic.cpp`. | In 2.8.3 `src/platform/extra_variants/*/variant.cpp` include the active `variant.h` before their `#ifdef` guard, so it must be self-contained and not redefine pins. |
+| `platformio.ini` | `board_level = extra`; `custom_meshtastic_*` metadata (`hw_model = 155` is a placeholder, the firmware still reports `PRIVATE_HW`); LovyanGFX pinned to `1.2.35` (was `^1.2.0`); removed the Bluetooth/WiFi `build_unflags`, `-D HAS_BLUETOOTH=1`, the `libpax` `lib_ignore` and `MESHTASTIC_EXCLUDE_PAXCOUNTER`. | Follows the upstream variant convention and gives reproducible library versions. The node now reports `hasWifi: true`. The image is about 140 KB smaller than the first 2.8.3 build of this port (flash 45.7 % → 43.3 %); the cause was not analysed. |
+| Toolchain | pioarduino platform `53.03.13` → `55.03.312-1`; SCons 4.8.1 → 4.11.1. | PlatformIO Core 6.2.0 still pins SCons 4.8.1 and needs a local change, see [Build troubleshooting](#build-troubleshooting). Full build about 14 min (about 30 min on a clean tool cache); RAM 33.8 %, flash 2.61 MB of the 6 MB app partition. |
 
-## What's new in beta (BLE 0.2)
+### Verification
 
-This is the second public build and focuses on Bluetooth reliability:
+Checked on one unit (serial log and `meshtastic --info`): ST7789 and backlight,
+touch (tap, long press, swipe), both buttons, LoRa send and receive against
+another node, BLE paired with an iPhone and an Android phone, battery level
+(100 %) and voltage (4.208 V) with USB connected, `hwModel: PRIVATE_HW`.
 
-- **2M PHY and Data Length Extension (DLE)** are now requested on every
-  ESP32-C6 connection. The old Pixel 8-era workaround (`#if 0`) is gone, so
-  the link negotiates larger packets and a faster PHY.
-- **Clean BLE disconnect before reboot.** `Power::reboot()` now tears down the
-  BLE link and waits briefly before `ESP.restart()`, so the phone sees a real
-  disconnect instead of a stale link. This fixes the "device never re-pairs
-  after a settings save / reboot" behaviour, mostly on Android.
-- **2M PHY enabled in the controller** through
-  `CONFIG_BT_NIMBLE_LL_CFG_FEAT_LE_2M_PHY=y`, so the requested PHY is actually
-  available at the NimBLE/controller level.
+Not verified: battery discharge and charging without USB; the QMP6988 sensor
+(it is on the external M5Stack ENV III unit, none was attached); upgrading from
+2.8.1-beta with settings kept (the first 2.8.3 flash used the full image);
+`trunk fmt` and the native test suite.
 
-Result in testing: app commands feel faster, saving settings and rebooting is
-quicker, and re-pairing after reboot is reliable. Bluetooth has been tested
-and reported as more stable on both Android and iOS.
+### Earlier: 2.8.1-beta (BLE 0.2)
+
+`NimbleBluetooth::onConnect()` requests 2M PHY and DLE (251 bytes) on every
+ESP32-C6 connection; `Power::reboot()` disconnects BLE and waits 250 ms before
+`ESP.restart()`; the controller is built with
+`CONFIG_BT_NIMBLE_LL_CFG_FEAT_LE_2M_PHY=y`. Result: faster app commands and
+reliable re-pairing after a reboot, on Android and iOS.
 
 ## Hardware support
 
@@ -71,8 +75,8 @@ and reported as more stable on both Android and iOS.
 | Touchscreen (FT5x06, `0x38`) | Working | Polled; shares IRQ line with the system |
 | Buttons (PI4IO I2C expanders) | Working | KEY1 / KEY2 |
 | Battery gauge (BQ27220) | Working | level and voltage reported since 2.8.3-nesso.1 |
-| Charger init (AW32001E) | Working | Init only |
-| QMP6988 pressure/temperature | Experimental | via Grove/I2C |
+| Charger init (AW32001E) | Working | Init only; charge/discharge not measured |
+| QMP6988 pressure/temperature | Experimental | on the external M5Stack ENV III unit (Grove/Qwiic), not on the board; type id 60 is local |
 | M5Stack CardKB | Working | existing I2C keyboard path |
 | Bluetooth (BLE) | Working (beta) | 2M PHY + DLE; stable in testing, see above |
 | GPS | Not present | |
@@ -83,6 +87,9 @@ and reported as more stable on both Android and iOS.
   phone/OS combinations may still expose edge cases. Please report them.
 - The ~7 second countdown before a reboot is upstream Meshtastic behaviour
   (`DEFAULT_REBOOT_SECONDS`), not a bug of this port.
+- The node reports `hwModel: PRIVATE_HW`: there is no Nesso N1 entry in the upstream protobufs, so apps show it as private hardware.
+- Battery behaviour without USB (discharge, charge detection) is not verified.
+- The `QMP6988` telemetry type id (60) is not assigned upstream (see the changes table).
 - Some peripheral connections and functions are still unverified or missing.
 - Environmental sensor support is limited by I2C address conflicts (see below).
 - Beta quality: expect rough edges and breaking changes between builds.
@@ -111,10 +118,10 @@ Then reset / re-plug the USB cable. If the serial port does not appear, hold
 > credentials, or keys — only bootloader, partitions, application, and the
 > LittleFS assets.
 
-### Upgrading from the alpha build
+### Upgrading from an earlier build
 
 After flashing, **forget/remove the device from your phone's Bluetooth list
-and pair again**. Old bonds from the alpha firmware are the most common cause
+and pair again**. Old bonds from earlier firmware are the most common cause
 of odd BLE behaviour after an update.
 
 If you only want to test the Bluetooth changes and keep your current settings,
@@ -168,36 +175,33 @@ esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
 ### Build troubleshooting
 
 The 2.8.3 base uses the pioarduino platform `55.03.312-1`, which needs SCons
-4.11.1. An older PlatformIO Core that pins SCons 4.8.1 fails with the
-`FortranCommon` error described below. A clean way around it is a separate
-PlatformIO install with its own data directory, which leaves the system one
-untouched:
+4.11.1, while PlatformIO Core 6.2.0 pins SCons 4.8.1 (the 2.8.1 base used
+platform `53.03.13` and SCons 4.8.1). The two disagree over `tool-scons` and the
+build stops with `ModuleNotFoundError: No module named 'SCons.Tool.FortranCommon'`
+or `can't open file '.../tool-scons/scons.py'`.
 
-```bash
-python3 -m venv ~/.pio-nesso/venv && ~/.pio-nesso/venv/bin/pip install -U platformio
-PLATFORMIO_CORE_DIR=~/.pio-nesso/core ~/.pio-nesso/venv/bin/pio run -e arduino-nesso-n1
-```
-
-The first build downloads about 4 GB of toolchains and takes around 30 minutes.
-
-If the build stops with `ModuleNotFoundError: No module named
-'SCons.Tool.FortranCommon'` (or `can't open file '.../tool-scons/scons.py'`),
-the PlatformIO Core `tool-scons` version does not match the version expected
-by the pioarduino ESP32 platform (SCons 4.8.1). With PlatformIO Core 6.2.0 the
-requirement is read from the uv-cached copy of PlatformIO, so align **both**
-copies of `platformio/dependencies.py` to the pioarduino 4.8.1 package:
+Fix, verified on Linux with a pipx install of Core 6.2.0. Core keeps the
+requirement in **three** copies of `platformio/dependencies.py`; all three must
+agree:
 
 ```text
 ~/.local/share/pipx/venvs/platformio/lib/python3.12/site-packages/platformio/dependencies.py
+~/.platformio/penv/lib/python3.12/site-packages/platformio/dependencies.py
 ~/.platformio/.cache/uv/archive-v0/*/platformio/dependencies.py
 ```
 
-Use `tool-scons` = `~4.40801.0`, or point it directly at
-`https://github.com/pioarduino/registry/releases/download/0.0.1/scons-4.8.1.zip`.
+- First file: set `"tool-scons": "~4.41101.0"`.
+- Other two: replace the `tool-scons` URL with
+  `https://github.com/pioarduino/scons/releases/download/4.11.1/scons-local-4.11.1.tar.gz`.
+- Delete `~/.platformio/packages/tool-scons` and rebuild.
 
-Also note that a stale `sdkconfig.<env>` file wins over `sdkconfig.defaults`:
-if a key is already present as `# CONFIG_... is not set`, change it to `=y`
-(or delete the file) before rebuilding the IDF libraries.
+Do not clear `~/.platformio/.cache/uv` (it is regenerated with the original
+value), and repeat the edit after reinstalling or upgrading PlatformIO. The
+`penv` copy is the easy one to miss: it runs the final build step.
+
+A stale `sdkconfig.<env>` file wins over `sdkconfig.defaults`: if a key is
+present as `# CONFIG_... is not set`, change it to `=y` (or delete the file)
+before rebuilding the IDF libraries.
 
 ## Technical notes
 
@@ -221,16 +225,17 @@ orientation (`TFT_HEIGHT 240`, `TFT_WIDTH 135`, offsets `X -52`, `Y 40`,
 
 ### I2C addresses
 
-- The touchscreen uses address `0x38`, which is also the default AHT10 address
-  in Meshtastic. For this board, `0x38` is ignored by the AHT10 auto-detection
-  path so the touch controller is not misdetected as an environment sensor.
+- The touchscreen (FocalTech FT5x06) uses `0x38`, the default AHT10 address too.
+  Since 2.8.3 the generic upstream check separates the two by register reads
+  (`0xA8`/`0xA3`); the board-specific AHT10 guard of 2.8.1 is gone.
 - The onboard PI4IO expanders use `0x43` and `0x44`.
 - CardKB through the Grove/I2C port uses the existing Meshtastic I2C keyboard
   path and needs no board-specific driver.
 - **M5Stack Unit ENV III is not compatible** over the Qwiic/Grove port: the
   onboard expander already uses `0x44`, which is also the SHT30 address used by
   ENV III, so the two cannot share the bus. QMP6988 pressure readings are
-  supported independently.
+  supported independently. (Carried over from the 2.8.1 port, not re-tested
+  on 2.8.3.)
 
 ### LoRa
 
@@ -242,6 +247,7 @@ like successful local TX with no network join.
 
 ```text
 patches/
+  meshtastic-2.8.3-arduino-nesso-n1.patch  Current: port + BLE 0.2, against v2.8.3.65961e2
   meshtastic-2.8.1-arduino-nesso-n1.patch  Combined port + BLE 0.2 (all changed files)
   meshtastic-2.8.1-ble0.2.patch            BLE 0.2 delta, for the alpha port patch
 variants/                                  Board variant sources (pins, display, touch, GPIO expander, README)
