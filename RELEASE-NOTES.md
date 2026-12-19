@@ -1,5 +1,49 @@
 # Release notes
 
+## v2.8.3-nesso.1 — Arduino Nesso N1 (Meshtastic 2.8.3)
+
+**Status: BETA.** Community build of Meshtastic for the Arduino Nesso N1 (ESP32-C6). Not affiliated with, sponsored by, or endorsed by Meshtastic or Arduino.
+
+- Upstream base: Meshtastic firmware **v2.8.3** (`v2.8.3.65961e2`)
+- Target: `arduino-nesso-n1`, ESP32-C6, 8 MB partition table (the board has 16 MB of flash), BLE enabled
+- Source: `meshtastic-2.8.3-arduino-nesso-n1.patch` (apply on top of the upstream tag)
+
+## Changes since 2.8.1-beta
+
+- Rebased on the official 2.8.3 release; the upstream FocalTech touch detection at 0x38 replaces the board-specific AHT10 guard.
+- Battery level, voltage and USB state are now reported from the BQ27220 fuel gauge (the previous builds had no battery reader and reported "battery absent").
+- Variant metadata (`board_level`, `custom_meshtastic_*`) and LovyanGFX pinned like the other variants.
+- BLE: 2M PHY, data length 251 and clean disconnect before reboot (unchanged from 2.8.1-beta).
+
+## Tested on hardware
+
+Display and backlight, touch (tap, long press, swipe), hardware buttons, LoRa send and receive with another node, BLE connection, battery level and voltage (battery connected and USB powered: 100 %, 4.2 V).
+
+## Not tested / known limits
+
+- Battery discharge and charge behaviour without USB.
+- The optional QMP6988 sensor driver (the chip was not detected on the test unit).
+- The board reports itself as `PRIVATE_HW`: there is no official hardware model yet.
+- On the first boot after a flash the BQ27220 may log an init failure once; it is reprogrammed and works from the next boot.
+
+## Flashing
+
+Full image (erases settings and node database):
+
+```bash
+esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
+  write-flash 0x0 NessoN1-Meshtastic-2.8.3-nesso.1-8MB.bin
+```
+
+Update only the application (keeps settings):
+
+```bash
+esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
+  write-flash 0x10000 NessoN1-Meshtastic-2.8.3-nesso.1.app.bin
+```
+
+If the serial port does not appear, hold **BOOT**, press and release **RESET**, then release **BOOT**.
+
 ## v2.8.1-beta — Arduino Nesso N1 (BLE 0.2)
 
 **Status: BETA.** Second public, pre-release build of the Meshtastic port for

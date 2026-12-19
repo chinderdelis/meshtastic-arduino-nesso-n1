@@ -17,12 +17,30 @@ Community firmware port of [Meshtastic](https://meshtastic.org/) for the
 This repository contains the board support needed to build Meshtastic for the
 Arduino Nesso N1, on top of the upstream firmware:
 
-- Upstream base: Meshtastic firmware **v2.8.1** (tag `v2.8.1.8e6a88d`)
+- Upstream base: Meshtastic firmware **v2.8.3** (tag `v2.8.3.65961e2`), release `2.8.3-nesso.1`. The earlier v2.8.1 builds and patches stay available in the releases and in `patches/`.
 - Board variant: `arduino-nesso-n1`
-- MCU: **ESP32-C6**, 8 MB flash, Bluetooth (BLE) enabled
+- MCU: **ESP32-C6**, 8 MB partition table (the board has 16 MB of flash), Bluetooth (BLE) enabled
 
 The changes are provided as a patch against upstream (`patches/`), plus a copy
 of the board variant sources (`variants/`) for reference.
+
+## What's new in 2.8.3-nesso.1
+
+- **Rebased on the official Meshtastic 2.8.3 release.** The patch is
+  `patches/meshtastic-2.8.3-arduino-nesso-n1.patch` (it already contains the
+  BLE changes below).
+- **Battery level, voltage and USB state are now reported** from the BQ27220
+  fuel gauge. Earlier builds had no battery reader and the firmware reported
+  "battery absent" even with a battery connected.
+- The touch controller at `0x38` is recognised by the generic FocalTech check
+  that upstream now has, so the board-specific AHT10 workaround is gone.
+- Board metadata (`board_level`, `custom_meshtastic_*`) and library versions
+  follow the upstream variant conventions, in preparation for an upstream
+  proposal.
+
+Tested on hardware: display, touch, buttons, LoRa send and receive, BLE,
+battery level and voltage. Not tested: battery discharge without USB, the
+QMP6988 sensor (not detected on the test unit).
 
 ## What's new in beta (BLE 0.2)
 
@@ -52,7 +70,7 @@ and reported as more stable on both Android and iOS.
 | ST7789 TFT display | Working | Landscape, 240×135 |
 | Touchscreen (FT5x06, `0x38`) | Working | Polled; shares IRQ line with the system |
 | Buttons (PI4IO I2C expanders) | Working | KEY1 / KEY2 |
-| Battery gauge (BQ27220) | Working | |
+| Battery gauge (BQ27220) | Working | level and voltage reported since 2.8.3-nesso.1 |
 | Charger init (AW32001E) | Working | Init only |
 | QMP6988 pressure/temperature | Experimental | via Grove/I2C |
 | M5Stack CardKB | Working | existing I2C keyboard path |
@@ -71,12 +89,12 @@ and reported as more stable on both Android and iOS.
 
 ## Quick start (prebuilt image)
 
-Download the 8 MB merged image from the [latest beta release](../../releases)
+Download the 8 MB merged image from the [latest release](../../releases)
 and flash it at offset `0x0`:
 
 ```bash
 esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
-  write-flash 0x0 NessoN1-Meshtastic-2.8.1-beta-8MB.bin
+  write-flash 0x0 NessoN1-Meshtastic-2.8.3-nesso.1-8MB.bin
 ```
 
 Optional, for a clean start (erases settings/NVS):
@@ -105,7 +123,7 @@ unchanged):
 
 ```bash
 esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
-  write-flash 0x10000 NessoN1-Meshtastic-2.8.1-beta.app.bin
+  write-flash 0x10000 NessoN1-Meshtastic-2.8.3-nesso.1.app.bin
 ```
 
 ## Build from source
@@ -115,14 +133,17 @@ esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
    ```bash
    git clone https://github.com/meshtastic/firmware.git
    cd firmware
-   git checkout v2.8.1.8e6a88d
+   git checkout v2.8.3.65961e2
    ```
 
 2. Apply the combined patch:
 
    ```bash
-   git apply /path/to/patches/meshtastic-2.8.1-arduino-nesso-n1.patch
+   git apply /path/to/patches/meshtastic-2.8.3-arduino-nesso-n1.patch
    ```
+
+   (For the older v2.8.1 base use tag `v2.8.1.8e6a88d` and
+   `patches/meshtastic-2.8.1-arduino-nesso-n1.patch`.)
 
    (Alternatively, copy `variants/esp32c6/arduino_nesso_n1/` into the tree and
    apply only the `src/` changes; the combined patch already includes both.)
@@ -145,6 +166,19 @@ esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
    `-D HAS_TOUCHSCREEN=0`.
 
 ### Build troubleshooting
+
+The 2.8.3 base uses the pioarduino platform `55.03.312-1`, which needs SCons
+4.11.1. An older PlatformIO Core that pins SCons 4.8.1 fails with the
+`FortranCommon` error described below. A clean way around it is a separate
+PlatformIO install with its own data directory, which leaves the system one
+untouched:
+
+```bash
+python3 -m venv ~/.pio-nesso/venv && ~/.pio-nesso/venv/bin/pip install -U platformio
+PLATFORMIO_CORE_DIR=~/.pio-nesso/core ~/.pio-nesso/venv/bin/pio run -e arduino-nesso-n1
+```
+
+The first build downloads about 4 GB of toolchains and takes around 30 minutes.
 
 If the build stops with `ModuleNotFoundError: No module named
 'SCons.Tool.FortranCommon'` (or `can't open file '.../tool-scons/scons.py'`),

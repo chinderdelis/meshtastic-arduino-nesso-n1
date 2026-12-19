@@ -1,3 +1,6 @@
+#include <stdbool.h>
+#include <stdint.h>
+
 void c6l_init();
 void gpio_ext_set(uint8_t address, uint8_t pin, bool value);
 uint8_t gpio_ext_get(uint8_t address, uint8_t pin);
@@ -12,10 +15,6 @@ uint8_t gpio_ext_get(uint8_t address, uint8_t pin);
 #define LCD_CS 17
 #define LCD_RS 16
 #define SYS_IRQ 3
-
-#define MOSI 21
-#define MISO 22
-#define SCK 20
 
 #define PIN_BUZZER 11
 
