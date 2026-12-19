@@ -22,7 +22,7 @@ Display and backlight, touch (tap, long press, swipe), hardware buttons, LoRa se
 ## Not tested / known limits
 
 - Battery discharge and charge behaviour without USB.
-- The optional QMP6988 sensor driver (the chip was not detected on the test unit).
+- The optional QMP6988 sensor driver: the sensor is on the external M5Stack ENV III unit (Qwiic/Grove), and none was attached to the test unit.
 - The board reports itself as `PRIVATE_HW`: there is no official hardware model yet.
 - On the first boot after a flash the BQ27220 may log an init failure once; it is reprogrammed and works from the next boot.
 

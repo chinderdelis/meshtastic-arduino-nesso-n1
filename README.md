@@ -40,7 +40,7 @@ of the board variant sources (`variants/`) for reference.
 
 Tested on hardware: display, touch, buttons, LoRa send and receive, BLE,
 battery level and voltage. Not tested: battery discharge without USB, the
-QMP6988 sensor (not detected on the test unit).
+QMP6988 sensor (external M5Stack ENV III unit, none attached to the test unit).
 
 ## What's new in beta (BLE 0.2)
 
