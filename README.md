@@ -211,6 +211,8 @@ before rebuilding the IDF libraries.
 - [Arduino](https://www.arduino.cc/) — Nesso N1 hardware.
 - LovyanGFX, RadioLib and the other open-source dependencies used by Meshtastic.
 
+Nesso N1 port by [Antonino Albanese (chinderdelis)](https://github.com/chinderdelis).
+
 ## License
 
 This project follows the upstream Meshtastic firmware license: **GPL-3.0**
