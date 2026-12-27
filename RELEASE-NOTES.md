@@ -1,5 +1,49 @@
 # Release notes
 
+## v2.8.4-nesso.1 — Arduino Nesso N1 (Meshtastic 2.8.4)
+
+**Status: BETA.** Community build of Meshtastic for the Arduino Nesso N1 (ESP32-C6). Not affiliated with, sponsored by, or endorsed by Meshtastic or Arduino.
+
+- Upstream base: Meshtastic firmware **v2.8.4** (`v2.8.4.518d1da`)
+- Target: `arduino-nesso-n1`, ESP32-C6, 8 MB partition table (the board has 16 MB of flash), BLE enabled
+- Source: `meshtastic-2.8.4-arduino-nesso-n1.patch` (apply on top of the upstream tag)
+
+## Changes since 2.8.3-nesso.1
+
+- Rebased on the official 2.8.4 release. See the upstream release notes for what changed in Meshtastic itself, including changes when upgrading from 2.7.
+- One conflict resolved in the generated `telemetry.pb.h`: upstream added `SGP40 = 61`; the local `QMP6988 = 60` is kept before it.
+- No change to the Nesso board support itself.
+
+## Tested on hardware
+
+Display and touch, hardware buttons, LoRa send and receive with another node, BLE connection, battery gauge detected and level reported (USB powered). Updated from 2.8.3-nesso.1 by flashing the application only: settings were kept.
+
+## Not tested / known limits
+
+- Battery discharge and charge behaviour without USB.
+- The optional QMP6988 sensor driver (external M5Stack ENV III unit).
+- The full 8 MB image of this release has not been flashed on a board.
+- The board reports itself as `PRIVATE_HW`: there is no official hardware model yet.
+- A user reports frequent reboots after changing role (issue #1). Not reproduced in a short Router Late test. The Repeater role is deprecated upstream and is converted to Client.
+
+## Flashing
+
+Full image (erases settings and node database):
+
+```bash
+esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
+  write-flash 0x0 NessoN1-Meshtastic-2.8.4-nesso.1-8MB.bin
+```
+
+Update only the application (keeps settings):
+
+```bash
+esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
+  write-flash 0x10000 NessoN1-Meshtastic-2.8.4-nesso.1.app.bin
+```
+
+If the serial port does not appear, hold **BOOT**, press and release **RESET**, then release **BOOT**.
+
 ## v2.8.3-nesso.1 — Arduino Nesso N1 (Meshtastic 2.8.3)
 
 **Status: BETA.** Community build of Meshtastic for the Arduino Nesso N1 (ESP32-C6). Not affiliated with, sponsored by, or endorsed by Meshtastic or Arduino.

@@ -17,12 +17,20 @@ Community firmware port of [Meshtastic](https://meshtastic.org/) for the
 This repository contains the board support needed to build Meshtastic for the
 Arduino Nesso N1, on top of the upstream firmware:
 
-- Upstream base: Meshtastic firmware **v2.8.3** (tag `v2.8.3.65961e2`), release `2.8.3-nesso.1`. The earlier v2.8.1 builds and patches stay available in the releases and in `patches/`.
+- Upstream base: Meshtastic firmware **v2.8.4** (tag `v2.8.4.518d1da`), release `2.8.4-nesso.1`. The earlier 2.8.3 and 2.8.1 builds and patches stay available in the releases and in `patches/`.
 - Board variant: `arduino-nesso-n1`
 - MCU: **ESP32-C6**, 8 MB partition table (the board has 16 MB of flash), Bluetooth (BLE) enabled
 
 The changes are provided as a patch against upstream (`patches/`), plus a copy
 of the board variant sources (`variants/`) for reference.
+
+## Changes from 2.8.3-nesso.1 to 2.8.4-nesso.1
+
+Rebased on `v2.8.4.518d1da`. One conflict in the generated `telemetry.pb.h`:
+upstream added `SGP40 = 61`, and the local `QMP6988 = 60` is kept before it. The
+board support is unchanged. Tested on one unit: display and touch, LoRa send and
+receive, BLE, battery level with USB connected, application-only update from
+2.8.3-nesso.1 with settings kept.
 
 ## Changes from 2.8.1-beta to 2.8.3-nesso.1
 
@@ -95,7 +103,7 @@ and flash it at offset `0x0`:
 
 ```bash
 esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
-  write-flash 0x0 NessoN1-Meshtastic-2.8.3-nesso.1-8MB.bin
+  write-flash 0x0 NessoN1-Meshtastic-2.8.4-nesso.1-8MB.bin
 ```
 
 Optional, for a clean start (erases settings/NVS):
@@ -124,7 +132,7 @@ unchanged):
 
 ```bash
 esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
-  write-flash 0x10000 NessoN1-Meshtastic-2.8.3-nesso.1.app.bin
+  write-flash 0x10000 NessoN1-Meshtastic-2.8.4-nesso.1.app.bin
 ```
 
 ## Build from source
@@ -134,13 +142,13 @@ esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
    ```bash
    git clone https://github.com/meshtastic/firmware.git
    cd firmware
-   git checkout v2.8.3.65961e2
+   git checkout v2.8.4.518d1da
    ```
 
 2. Apply the combined patch:
 
    ```bash
-   git apply /path/to/patches/meshtastic-2.8.3-arduino-nesso-n1.patch
+   git apply /path/to/patches/meshtastic-2.8.4-arduino-nesso-n1.patch
    ```
 
    (For the older v2.8.1 base use tag `v2.8.1.8e6a88d` and
@@ -168,7 +176,7 @@ esptool --chip esp32c6 --port /dev/ttyACM0 --baud 921600 \
 
 ### Build troubleshooting
 
-The 2.8.3 base uses the pioarduino platform `55.03.312-1`, which needs SCons
+The 2.8.3 and 2.8.4 bases use the pioarduino platform `55.03.312-1`, which needs SCons
 4.11.1, while PlatformIO Core 6.2.0 pins SCons 4.8.1 (the 2.8.1 base used
 platform `53.03.13` and SCons 4.8.1). The two disagree over `tool-scons` and the
 build stops with `ModuleNotFoundError: No module named 'SCons.Tool.FortranCommon'`
@@ -202,7 +210,7 @@ before rebuilding the IDF libraries.
 - **Display:** ST7789 via LovyanGFX, landscape (`TFT_HEIGHT 240`, `TFT_WIDTH 135`, offsets X -52 / Y 40).
 - **I2C map:** touch `0x38`, PI4IO expanders `0x43`/`0x44`, BQ27220 `0x55`. CardKB on the Grove port uses the stock Meshtastic keyboard path. M5Stack ENV III shares `0x44` with the onboard expander (SHT30), so it cannot share the bus (from the 2.8.1 port, not re-tested).
 - **LoRa:** set the frequency slot explicitly; a slot mismatch looks like a working TX with no mesh join.
-- **Layout:** `patches/` holds the 2.8.3 patch (current) and the 2.8.1 patches; `variants/` is a reference copy of the board variant sources.
+- **Layout:** `patches/` holds the 2.8.4 patch (current), the 2.8.3 patch and the 2.8.1 patches; `variants/` is a reference copy of the board variant sources.
 
 ## Credits
 
